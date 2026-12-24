@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Journaled Reading">
+  <rect width="32" height="32" rx="7" fill="#7C2F3B"/>
+  <path fill="#FBF8F2" d="M5.2 9.6c3.6-1.1 5.8-.15 7 1.55V23.4c-1.7-1.05-3.7-1.4-7-0.55V9.6z"/>
+  <path fill="#F4EFE4" d="M26.8 9.6c-3.6-1.1-5.8-.15-7 1.55V23.4c1.7-1.05 3.7-1.4 7-0.55V9.6z"/>
+  <rect x="15.15" y="11" width="1.7" height="12.2" rx="0.4" fill="#241E18"/>
+</svg>
