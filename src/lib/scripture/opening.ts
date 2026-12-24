@@ -1,5 +1,7 @@
 export type VerseSeed = {
   id: string;
+  work: string;
+  workTitle: string;
   book: number;
   chapter: number;
   verse: number;
@@ -8,16 +10,33 @@ export type VerseSeed = {
   body: string;
 };
 
-const bookTitle = "Vairagya · Dispassion";
+function verse(chapter: number, n: number, chapterTitle: string, body: string): VerseSeed {
+  return {
+    id: `1.${chapter}.${n}`,
+    work: "vasishtha",
+    workTitle: "Yoga Vasishtha",
+    book: 1,
+    chapter,
+    verse: n,
+    bookTitle: "Vairagya · Dispassion",
+    chapterTitle,
+    body,
+  };
+}
 
-function verse(
+function line(
+  work: string,
+  workTitle: string,
+  bookTitle: string,
   chapter: number,
   n: number,
   chapterTitle: string,
   body: string,
 ): VerseSeed {
   return {
-    id: `1.${chapter}.${n}`,
+    id: `${work}.${chapter}.${n}`,
+    work,
+    workTitle,
     book: 1,
     chapter,
     verse: n,
@@ -27,8 +46,7 @@ function verse(
   };
 }
 
-/** Clear English of the traditional opening. Not the machine text on yogavasishtha.com. */
-export const OPENING: VerseSeed[] = [
+const VASISHTHA: VerseSeed[] = [
   verse(1, 1, "Homage", "I bow to that awareness which is already itself, from which every being appears, in which each one continues, and into which all of them return."),
   verse(1, 2, "Homage", "It is not reached by travel, and it is not missed by those who never leave home. It is the one who sees, present before the eye looks outward."),
   verse(1, 3, "Homage", "Sages have called it Rama when they mean the joy that does not depend on a scene, and they have called it the Self when they refuse every smaller name."),
@@ -64,3 +82,36 @@ export const OPENING: VerseSeed[] = [
   verse(3, 11, "Rama speaks", "The elders listened. No one called him ungrateful. The silence after his words was the first teaching, and it belonged to everyone in the hall."),
   verse(3, 12, "Rama speaks", "Vasishtha looked at the prince the way a person looks at a fire that has at last been given air. Then he began to answer, not with a command, but with a story."),
 ];
+
+const GITA: VerseSeed[] = [
+  line("gita", "Bhagavad Gita", "Arjuna’s question", 1, 1, "The field", "On the field of Kuru, armies faced each other, and a prince asked his charioteer to drive him between them so he could see whom he was asked to fight."),
+  line("gita", "Bhagavad Gita", "Arjuna’s question", 1, 2, "The field", "He saw teachers, cousins, and friends. The bow slipped in his hand. The war, which had been a duty, became a room full of people he loved."),
+  line("gita", "Bhagavad Gita", "Arjuna’s question", 1, 3, "The field", "He said: I cannot see what is won if the winning unmakes the family that would enjoy it."),
+  line("gita", "Bhagavad Gita", "Arjuna’s question", 1, 4, "The field", "He sat down in the chariot. He did not ask for a strategy. He asked for a way to see clearly."),
+  line("gita", "Bhagavad Gita", "The answer begins", 2, 1, "What does not die", "The charioteer did not shame the grief. He treated it as the start of a question worth answering."),
+  line("gita", "Bhagavad Gita", "The answer begins", 2, 2, "What does not die", "Bodies end. The one who knows the body is not ended by the ending of a form."),
+  line("gita", "Bhagavad Gita", "The answer begins", 2, 3, "What does not die", "Your duty is not a license to be cruel, and your sorrow is not a license to abandon what is yours to do."),
+  line("gita", "Bhagavad Gita", "The answer begins", 2, 4, "What does not die", "Act, and do not hire yourself out to the fruit of the action. The fruit is a guest. The action can be clean."),
+];
+
+const DHAMMA: VerseSeed[] = [
+  line("dhamma", "Dhammapada", "The twin verses", 1, 1, "Mind first", "Mind comes before words and deeds. If a person speaks or acts with a troubled mind, suffering follows the way a wheel follows the ox that pulls it."),
+  line("dhamma", "Dhammapada", "The twin verses", 1, 2, "Mind first", "Mind comes before words and deeds. If a person speaks or acts with a quiet mind, happiness follows the way a shadow follows the body."),
+  line("dhamma", "Dhammapada", "The twin verses", 1, 3, "Mind first", "He abused me, he struck me, he defeated me, he robbed me: those who dwell on these thoughts do not still their hatred."),
+  line("dhamma", "Dhammapada", "The twin verses", 1, 4, "Mind first", "Hatred does not end by hatred, in any place, at any time. It ends by the refusal to continue it. This is an old law."),
+  line("dhamma", "Dhammapada", "Vigilance", 2, 1, "Awake", "Vigilance is the path of the living. Carelessness is a kind of sleep. Those who stay awake do not waste the night."),
+  line("dhamma", "Dhammapada", "Vigilance", 2, 2, "Awake", "The wise guard their attention the way a town on a frontier guards its gate, because what enters the mind does not stay a visitor."),
+];
+
+const TAO: VerseSeed[] = [
+  line("tao", "Tao Te Ching", "The way", 1, 1, "What can be named", "A way that can be fully told is not the lasting way. A name that can be pinned down is not the lasting name."),
+  line("tao", "Tao Te Ching", "The way", 1, 2, "What can be named", "Nameless, it is the beginning of heaven and earth. Named, it is the mother of the ten thousand things."),
+  line("tao", "Tao Te Ching", "The way", 1, 3, "What can be named", "Free of desire, you see the mystery. Caught in desire, you see only the outcomes. The two come from the same source and are named differently."),
+  line("tao", "Tao Te Ching", "The way", 1, 4, "What can be named", "Darkness within darkness: the gate of every subtlety."),
+  line("tao", "Tao Te Ching", "Practice", 2, 1, "Not forcing", "When everyone calls something beautiful, the idea of ugly has already been made. When everyone calls something good, the idea of bad is standing beside it."),
+  line("tao", "Tao Te Ching", "Practice", 2, 2, "Not forcing", "The sage does the work and does not cling to it. The work is done, and the sage does not remain standing in the doorway to be thanked."),
+];
+
+/** Clear English for study. Not a copy of any modern translation. */
+export const OPENING: VerseSeed[] = [...VASISHTHA, ...GITA, ...DHAMMA, ...TAO];
+

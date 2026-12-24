@@ -10,9 +10,11 @@ async function ensureVerses(sql: Sql) {
   if ((existing[0]?.n ?? 0) >= OPENING.length) return;
   for (const verse of OPENING) {
     await sql`
-      insert into verses (id, book, chapter, verse, book_title, chapter_title, body)
+      insert into verses (id, work, work_title, book, chapter, verse, book_title, chapter_title, body)
       values (
         ${verse.id},
+        ${verse.work},
+        ${verse.workTitle},
         ${verse.book},
         ${verse.chapter},
         ${verse.verse},
@@ -20,7 +22,12 @@ async function ensureVerses(sql: Sql) {
         ${verse.chapterTitle},
         ${verse.body}
       )
-      on conflict (id) do nothing
+      on conflict (id) do update set
+        work = excluded.work,
+        work_title = excluded.work_title,
+        book_title = excluded.book_title,
+        chapter_title = excluded.chapter_title,
+        body = excluded.body
     `;
   }
 }
@@ -53,10 +60,8 @@ function cleanText(value: string, max: number) {
 
 export const getChapter = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .validator((input: { book: number; chapter: number }) => {
-    if (!Number.isInteger(input.book) || !Number.isInteger(input.chapter)) {
-      throw new Error("Choose a chapter.");
-    }
+  .validator((input: { work: string; chapter: number }) => {
+    if (!input.work || !Number.isInteger(input.chapter)) throw new Error("Choose a chapter.");
     return input;
   })
   .handler(async ({ data, context }) => {
@@ -64,6 +69,8 @@ export const getChapter = createServerFn({ method: "GET" })
     await ensureVerses(sql);
     const verses = await sql<{
       id: string;
+      work: string;
+      work_title: string;
       book: number;
       chapter: number;
       verse: number;
@@ -71,9 +78,9 @@ export const getChapter = createServerFn({ method: "GET" })
       chapter_title: string;
       body: string;
     }>`
-      select id, book, chapter, verse, book_title, chapter_title, body
+      select id, work, work_title, book, chapter, verse, book_title, chapter_title, body
       from verses
-      where book = ${data.book} and chapter = ${data.chapter}
+      where work = ${data.work} and chapter = ${data.chapter}
       order by verse
     `;
     const userId = context.userId;
@@ -89,22 +96,31 @@ export const getChapter = createServerFn({ method: "GET" })
       order by created_at desc
     `;
     const progress = await sql<{ verse_id: string }>`
-      select verse_id from reading_progress where user_id = ${userId}
+      select verse_id from reading_places where user_id = ${userId} and work = ${data.work}
     `;
-    const chapters = await sql<{ book: number; chapter: number; chapter_title: string; book_title: string }>`
-      select distinct book, chapter, chapter_title, book_title
+    const chapters = await sql<{
+      work: string;
+      work_title: string;
+      chapter: number;
+      chapter_title: string;
+      book_title: string;
+    }>`
+      select distinct work, work_title, chapter, chapter_title, book_title
       from verses
-      order by book, chapter
+      order by work, chapter
     `;
     return {
       chapters: chapters.map((row) => ({
-        book: row.book,
+        work: row.work,
+        workTitle: row.work_title,
         chapter: row.chapter,
         chapterTitle: row.chapter_title,
         bookTitle: row.book_title,
       })),
       verses: verses.map((row) => ({
         id: row.id,
+        work: row.work,
+        workTitle: row.work_title,
         book: row.book,
         chapter: row.chapter,
         verse: row.verse,
@@ -138,9 +154,9 @@ export const saveNote = createServerFn({ method: "POST" })
       values (${id}, ${context.userId}, ${data.verseId}, ${data.body})
     `;
     await sql`
-      insert into reading_progress (user_id, verse_id)
-      values (${context.userId}, ${data.verseId})
-      on conflict (user_id) do update set verse_id = ${data.verseId}, updated_at = now()
+      insert into reading_places (user_id, work, verse_id)
+      select ${context.userId}, work, ${data.verseId} from verses where id = ${data.verseId}
+      on conflict (user_id, work) do update set verse_id = ${data.verseId}, updated_at = now()
     `;
     return { id };
   });
@@ -194,9 +210,9 @@ export const setProgress = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const sql = await getSql();
     await sql`
-      insert into reading_progress (user_id, verse_id)
-      values (${context.userId}, ${data.verseId})
-      on conflict (user_id) do update set verse_id = ${data.verseId}, updated_at = now()
+      insert into reading_places (user_id, work, verse_id)
+      select ${context.userId}, work, ${data.verseId} from verses where id = ${data.verseId}
+      on conflict (user_id, work) do update set verse_id = ${data.verseId}, updated_at = now()
     `;
     return { ok: true };
   });
@@ -212,39 +228,75 @@ export const searchJournal = createServerFn({ method: "GET" })
     const sql = await getSql();
     const userId = context.userId;
     const like = `%${data.query}%`;
-    if (data.filter === "highlights") {
-      const rows = await sql<{ id: string; body: string; chapter_title: string }>`
-        select v.id, v.body, v.chapter_title
-        from highlights h
-        join verses v on v.id = h.verse_id
-        where h.user_id = ${userId}
-          and (${data.query} = '' or v.body ilike ${like} or v.id ilike ${like})
-        order by v.book, v.chapter, v.verse
-      `;
-      return rows.map((row) => ({
-        kind: "highlight" as const,
-        id: row.id,
-        verseId: row.id,
-        title: row.chapter_title,
-        body: row.body,
-      }));
-    }
-    if (data.filter === "bookmarks") {
-      const rows = await sql<{ id: string; body: string; chapter_title: string }>`
-        select v.id, v.body, v.chapter_title
-        from bookmarks b
-        join verses v on v.id = b.verse_id
-        where b.user_id = ${userId}
-          and (${data.query} = '' or v.body ilike ${like} or v.id ilike ${like})
-        order by v.book, v.chapter, v.verse
-      `;
-      return rows.map((row) => ({
-        kind: "bookmark" as const,
-        id: row.id,
-        verseId: row.id,
-        title: row.chapter_title,
-        body: row.body,
-      }));
+    const hits: {
+      kind: "highlight" | "bookmark" | "note";
+      id: string;
+      verseId: string;
+      work: string;
+      chapter: number;
+      title: string;
+      body: string;
+      verseBody?: string;
+      createdAt?: string;
+    }[] = [];
+    if (data.filter === "highlights" || data.filter === "bookmarks" || data.filter === "all") {
+      if (data.filter !== "bookmarks") {
+        const rows = await sql<{
+          id: string;
+          body: string;
+          chapter_title: string;
+          work: string;
+          work_title: string;
+          chapter: number;
+        }>`
+          select v.id, v.body, v.chapter_title, v.work, v.work_title, v.chapter
+          from highlights h
+          join verses v on v.id = h.verse_id
+          where h.user_id = ${userId}
+            and (${data.query} = '' or v.body ilike ${like} or v.work_title ilike ${like} or v.id ilike ${like})
+          order by v.work, v.chapter, v.verse
+        `;
+        hits.push(
+          ...rows.map((row) => ({
+            kind: "highlight" as const,
+            id: row.id,
+            verseId: row.id,
+            work: row.work,
+            chapter: row.chapter,
+            title: `${row.work_title} · ${row.chapter_title}`,
+            body: row.body,
+          })),
+        );
+      }
+      if (data.filter !== "highlights") {
+        const rows = await sql<{
+          id: string;
+          body: string;
+          chapter_title: string;
+          work: string;
+          work_title: string;
+          chapter: number;
+        }>`
+          select v.id, v.body, v.chapter_title, v.work, v.work_title, v.chapter
+          from bookmarks b
+          join verses v on v.id = b.verse_id
+          where b.user_id = ${userId}
+            and (${data.query} = '' or v.body ilike ${like} or v.work_title ilike ${like} or v.id ilike ${like})
+          order by v.work, v.chapter, v.verse
+        `;
+        hits.push(
+          ...rows.map((row) => ({
+            kind: "bookmark" as const,
+            id: row.id,
+            verseId: row.id,
+            work: row.work,
+            chapter: row.chapter,
+            title: `${row.work_title} · ${row.chapter_title}`,
+            body: row.body,
+          })),
+        );
+      }
+      if (data.filter !== "all") return hits;
     }
     const rows = await sql<{
       id: string;
@@ -253,8 +305,11 @@ export const searchJournal = createServerFn({ method: "GET" })
       created_at: string;
       verse_body: string;
       chapter_title: string;
+      work: string;
+      work_title: string;
+      chapter: number;
     }>`
-      select e.id, e.body, e.verse_id, e.created_at, v.body as verse_body, v.chapter_title
+      select e.id, e.body, e.verse_id, e.created_at, v.body as verse_body, v.chapter_title, v.work, v.work_title, v.chapter
       from journal_entries e
       join verses v on v.id = e.verse_id
       where e.user_id = ${userId}
@@ -262,19 +317,25 @@ export const searchJournal = createServerFn({ method: "GET" })
           ${data.query} = ''
           or e.body ilike ${like}
           or v.body ilike ${like}
+          or v.work_title ilike ${like}
           or e.verse_id ilike ${like}
         )
       order by e.created_at desc
     `;
-    return rows.map((row) => ({
-      kind: "note" as const,
-      id: row.id,
-      verseId: row.verse_id,
-      title: `${row.chapter_title} · ${row.verse_id}`,
-      body: row.body,
-      verseBody: row.verse_body,
-      createdAt: row.created_at,
-    }));
+    hits.push(
+      ...rows.map((row) => ({
+        kind: "note" as const,
+        id: row.id,
+        verseId: row.verse_id,
+        work: row.work,
+        chapter: row.chapter,
+        title: `${row.work_title} · ${row.chapter_title}`,
+        body: row.body,
+        verseBody: row.verse_body,
+        createdAt: row.created_at,
+      })),
+    );
+    return hits;
   });
 
 export const saveProfile = createServerFn({ method: "POST" })

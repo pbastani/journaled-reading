@@ -50,12 +50,32 @@
     outline-offset: 2px;
   }
 
-  .icon-nudge {
+  .icon-pen,
+  .icon-mark,
+  .icon-light,
+  .icon-search,
+  .icon-book {
     transition: transform 200ms ease;
   }
 
-  .group:hover .icon-nudge {
-    transform: translateY(-2px) rotate(-8deg);
+  .group:hover .icon-pen {
+    transform: rotate(-14deg) translateY(-1px);
+  }
+
+  .group:hover .icon-mark {
+    transform: translateY(-3px);
+  }
+
+  .group:hover .icon-light {
+    transform: rotate(10deg) scale(1.08);
+  }
+
+  .group:hover .icon-search {
+    transform: scale(1.12);
+  }
+
+  .group:hover .icon-book {
+    transform: rotate(-8deg);
   }
 
   .mark-pop {
